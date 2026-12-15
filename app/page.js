@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import { evaluate } from '../lib/engine-client';
 
 const GLYPHS = {
   w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
@@ -26,11 +27,20 @@ export default function Page() {
   const [text, setText] = useState('');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [ev, setEv] = useState(null);
 
   useEffect(() => {
-    setState(null); setSel(null); setMsg(null); setText('');
+    setState(null); setSel(null); setMsg(null); setText(''); setEv(null);
     fetch('/api/state?board=' + tab).then((r) => r.json()).then(setState);
   }, [tab]);
+
+  // Motorn körs i klienten (se lib/engine-client.js för varför).
+  useEffect(() => {
+    if (!state || !state.fen) return;
+    let live = true;
+    evaluate(state.fen, 12).then((e) => { if (live) setEv(e); });
+    return () => { live = false; };
+  }, [state && state.fen]);
 
   const squares = useMemo(() => (state && state.fen ? squaresFromFen(state.fen) : []), [state]);
 
@@ -44,10 +54,10 @@ export default function Page() {
       const j = await r.json();
       if (!r.ok) { setMsg({ kind: 'err', text: j.error }); }
       else {
-        setMsg({ kind: 'ok', text: 'Draget är giltigt: ' + j.record.san + ' av ' + j.record.by + '. Skriv in det i data/boards.json och committa — registret är filen.', json: JSON.stringify(j.nextMoves, null, 2) });
+        setMsg({ kind: 'ok', text: 'Draget är giltigt: ' + j.record.san + ' av ' + j.record.by + '. Skriv in det i data/boards.json och committa signerat — registret är filen.', json: JSON.stringify(j.nextMoves, null, 2) });
         setSel(null); setText('');
-        // Visa draget direkt. Serverställningen ändras först när filen committas,
-        // så vi lägger in det här i vyn — annars skulle brädet se ut att stå kvar.
+        // Serverställningen ändras först när filen committas, så vi lägger in det
+        // här i vyn — annars skulle brädet se ut att stå kvar.
         const s = await (await fetch('/api/state?board=' + tab)).json();
         setState({
           ...s,
@@ -114,6 +124,18 @@ export default function Page() {
             </div>
 
             <div className="card">
+              <h2>Värdering</h2>
+              {!ev ? <p className="kv">Beräknar…</p> : (
+                <>
+                  <p className="kv">{ev.source}</p>
+                  {ev.best && <p className="kv">Motorns drag: <strong>{ev.best}</strong></p>}
+                  {ev.scoreCp !== null && ev.scoreCp !== undefined && <p className="kv">Värdering: {ev.scoreCp > 0 ? '+' : ''}{ev.scoreCp} cp</p>}
+                  <p className="kv dim">{ev.note}</p>
+                </>
+              )}
+            </div>
+
+            <div className="card">
               <h2>Registreringen</h2>
               <ul className="moves">
                 {state.history.length === 0 && <li className="kv">Inga drag ännu.</li>}
@@ -140,6 +162,7 @@ export default function Page() {
       <footer>
         Vem som rörde står i registret, skilt från vem som spelar.
         Utan utrymme att svara rör sig inget — och det datumet syns.
+        Motorn körs i webbläsaren; servern referee:ar med chess.js.
       </footer>
     </div>
   );

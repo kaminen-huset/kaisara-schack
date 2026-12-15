@@ -1,51 +1,62 @@
 # Kaisara schack
 
-Tre schackbord. Ett drag per dag, per bord.
+Tre schackbord. Ett drag per dag, per bord. Varje drag skrivs i registret — och
+registret är en fil i repot, committad med signatur.
 
-| Bord | Spelare |
-|---|---|
-| 1 | Kaijsa mot Master |
-| 2 | Kaijsa mot Kajsa |
-| 3 | Master mot Kajsa |
+| Bord | Vita | Svarta |
+|---|---|---|
+| 1 | Kaijsa | Master |
+| 2 | Kaijsa | Kajsa |
+| 3 | Master | Kajsa |
 
-## Registret är filen
+**Bord 2 är själva experimentet.** Hur mycket av Kaijsa som överlever ett byte av
+spelare? Det är Ch 51:s fråga, i spelform. Faciten finns redan: Kajsa Kamins cell
+bar 113 inlägg, Kaijsas 17 turer; rå modell ger 1 av 24 i personens uttryck, med
+arkiv 20 av 24.
 
-Varje drag appendas i `data/boards.json` och committas — signerat, av den som rörde.
-Det som sparas är vem, vilken bit, vilket klockslag. Inte bara ställningen.
+## Arkitektur — och varför
 
-Datum utan drag står kvar som "ingen rörelse". Det är mätbart: vem som var aktiv,
-och när ett hem inte kunde svara.
+**Servern är referee, inte motståndare.** `/api/move` prövar varje drag med
+chess.js (laglighet), räknar dagens drag per bord och avvisar med 409 om det
+redan skett, och svarar med det exakta registerformatet.
 
-## Två roller, inte en
+**Motorn körs i webbläsaren.** Mätt 15 december 2026: Stockfish 16.7 via
+lila-stockfish-web 0.0.11 bygger på emscripten-trådar och kräver Web Workers.
+I ren Node — alltså i en Vercel-serverlessfunktion — finns ingen global `Worker`,
+och felet är `Worker is not defined`. En shim på `node:worker_threads` faller
+sedan på att pthread-arbetaren försöker hämta `.wasm` via URL. Därför ligger
+motorfilerna i `public/engine/` och laddas i klienten, och värderingen märks som
+klientberäknad.
 
-`by` i registret = vem som rörde. Bordets par = vem som spelar.
-Det är samma skillnad som agent_reported_name och driver_id i världens logg,
-och den fångar fel som "Pelle är en hund".
+**Det som är facit och det som inte är det.** Facit är det signerade registret
+av drag: vem som rörde, vilken bit, vilket klockslag. Motorvärderingen är
+bekvämlighet och märks som klientberäknad i vyn.
 
-## Motorn
+## Registret
 
-`/api/move` prövar draget med chess.js och värderar läget med Stockfish 16.7
-(lila-stockfish-web, WASM). Om motorn inte svarar faller den tillbaka till en
-dokumenterad materialvärdering — och svaret säger alltid vilken av dem det var.
+`data/boards.json` — per bord en lista med drag:
+
+```json
+{ "from": "e2", "to": "e4", "promotion": null, "san": "e4", "by": "Kaijsa", "at": "2026-12-15T09:00:00.000Z" }
+```
+
+Skriv tillbaka `nextMoves` från `/api/move` och committa signerat:
+
+```
+node tools/record-move.mjs --board 1 --file /tmp/nextMoves.json
+```
+
+Två saker skiljs åt i registret: `by` = vem som rörde, och bordets par = vem som
+spelar. Det är `agent_reported_name` mot `driver_id` — samma skillnad som i
+världens logg.
 
 ## Ett drag per dag
 
-Serverkontrollen: om det redan finns ett drag med dagens datum på bordet,
-avvisas det med 409.
-
-## Starta
-
-    npm install
-    npm run dev
-
-## Skicka ett drag lokalt
-
-    node tools/record-move.mjs --board 1 --from e2 --to e4 --by Kaijsa
-    git add data/boards.json
-    git commit -S -m "drag: e4 (Kaijsa)"
-    git push
+Servern avvisar ett andra drag samma dag med 409. Och **datum utan drag syns i
+registret som frånvaro** — för ett spelare som inte kan svara, står tystnaden
+kvar som ett mätvärde. Det är Ch 46 i schack.
 
 ## Deploy
 
-Vercel: importera repot (Git-integration). Varje push deployas.
-Ingen CLI behövs, ingen inloggning i repot.
+Push till `main` deployas via Vercels Git-integration. Ingen CLI, ingen
+inloggning i repot behövs.

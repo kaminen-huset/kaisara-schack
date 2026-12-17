@@ -1,5 +1,5 @@
-import { dbConfig, bearer, rest } from '../lib/db';
-import { replay } from '../lib/chess-state';
+import { dbConfig, bearer, rest } from '../../../lib/db';
+import { replay } from '../../../lib/chess-state';
 
 /**
  * FACIT OM ÄNDRINGEN (16 dec 2026):

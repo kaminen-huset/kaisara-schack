@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 /**
@@ -18,15 +18,24 @@ export default function Login() {
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // FACIT (17 dec 2026): parametrarna hämtas från /api/config vid
+  // anropstillfället, inte inbakade i bygget. Då ska det inte spela roll
+  // om variablerna sätts före eller efter deploy.
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => {
+    fetch('/api/config').then((r) => r.json()).then(setCfg)
+      .catch(() => setCfg({ error: 'databasen kunde inte nås' }));
+  }, []);
+  const url = cfg?.url;
+  const anon = cfg?.anon;
 
   async function submit(e) {
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
+      if (cfg && cfg.error) throw new Error(String(cfg.error));
       if (!url || !anon) {
-        throw new Error('Supabase-variablerna saknas (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY).');
+        throw new Error('Databasparametrarna har inte kommit fram ännu (kontrollera /api/config).');
       }
       const r = await fetch(url + '/auth/v1/token?grant_type=password', {
         method: 'POST',

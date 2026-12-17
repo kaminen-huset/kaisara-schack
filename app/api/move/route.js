@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
-import { dbConfig, bearer, uidFromToken, rest, stockholmDate } from '../lib/db';
-import { replay, materialEval } from '../lib/chess-state';
+import { dbConfig, bearer, uidFromToken, rest, stockholmDate } from '../../../lib/db';
+import { replay, materialEval } from '../../../lib/chess-state';
 
 /**
  * Servern är referee, inte motståndare — och registret är DATABASEN.

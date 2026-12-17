@@ -48,10 +48,24 @@ export default function Page() {
   const [busy, setBusy] = useState(false);
   const [ev, setEv] = useState(null);
   const [flip, setFlip] = useState(false);
+  const [who, setWho] = useState(null);
+
+  useEffect(() => {
+    const u = localStorage.getItem('kaisara_user');
+    if (u) { try { setWho(JSON.parse(u)); } catch (e) { /* ignoreras */ } }
+  }, []);
 
   useEffect(() => {
     setState(null); setSel(null); setMsg(null); setText(''); setEv(null);
-    fetch('/api/state?board=' + tab).then((r) => r.json()).then(setState);
+    const t = localStorage.getItem('kaisara_token');
+    if (!t) { setMsg({ kind: 'err', text: 'Du måste logga in för att se borden.' }); return; }
+    fetch('/api/state?board=' + tab, { headers: { Authorization: 'Bearer ' + t } })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) { setMsg({ kind: 'err', text: j.error }); return null; }
+        return j;
+      })
+      .then((j) => { if (j) setState(j); });
   }, [tab]);
 
   // Motorn körs i klienten (se lib/engine-client.js för varför).
@@ -79,8 +93,10 @@ export default function Page() {
   async function send(from, to) {
     setBusy(true); setMsg(null);
     try {
+      const t = localStorage.getItem('kaisara_token');
       const r = await fetch('/api/move', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
         body: JSON.stringify({ board: tab, from, to }),
       });
       const j = await r.json();
@@ -88,12 +104,13 @@ export default function Page() {
       else {
         setMsg({
           kind: 'ok',
-          text: 'Draget är giltigt: ' + j.record.san + ' av ' + j.record.by +
-            '. Registret ändras när filen committas — skicka draget till Kaijsa, så committas det signerat.',
+          text: 'Sparat i registret: ' + j.record.san + '. Vem som rörde står i driver_id — i databasen, inte i ett fält från klienten.',
           json: JSON.stringify(j.nextMoves, null, 2),
         });
         setSel(null); setText('');
-        const s = await (await fetch('/api/state?board=' + tab)).json();
+        const s = await (await fetch('/api/state?board=' + tab, {
+          headers: { Authorization: 'Bearer ' + t },
+        })).json();
         setState({
           ...s,
           fen: j.fen,
@@ -124,7 +141,12 @@ export default function Page() {
       <header className="head">
         <div>
           <h1>Kaisara schack</h1>
-          <p className="lede">Tre bord. Ett drag per dag, per bord. Varje drag skrivs i registret — filen, och ett commit med signatur.</p>
+          <p className="lede">Tre bord. Ett eller två drag per dag och spelare. Registret är en
+            databas, och rättigheten ligger i den — bara en medlem i ett bord får röra det.</p>
+        </div>
+        <div className="headright">
+          {who ? <span className="who">{who.name}</span> : null}
+          <a className="ghost" href="/login">Logga in</a>
         </div>
         <button className="ghost" onClick={() => setFlip(!flip)}>
           {flip ? 'Visa från svart' : 'Vänd brädet'}

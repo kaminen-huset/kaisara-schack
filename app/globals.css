@@ -83,3 +83,23 @@ button.act { margin-top: .5rem; font: inherit; padding: .45rem .9rem; border: 1p
 .ok { color: #2f6b3a; font-size: .9rem; margin-top: .5rem; }
 pre { font-size: .8rem; overflow: auto; background: #fff; border: 1px solid var(--rule); border-radius: 5px; padding: .6rem; }
 footer { margin-top: 2.2rem; color: var(--muted); font-size: .84rem; font-style: italic; max-width: 34rem; }
+
+/* Inloggning (16 dec 2026). Lösenord, enligt husets beslut. */
+.loginwrap { max-width: 34rem; }
+.loginform {
+  margin: 2rem 0; padding: 1.5rem; border: 1px solid var(--rule);
+  border-radius: 8px; background: rgba(255,255,255,.5);
+  display: flex; flex-direction: column; gap: 1rem;
+}
+.loginform label { display: flex; flex-direction: column; gap: .35rem; font-size: .9rem; color: var(--muted); }
+.loginform input {
+  padding: .6rem .7rem; font: inherit; color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 6px; background: #fffdf8;
+}
+.loginform button {
+  padding: .7rem 1rem; font: inherit; cursor: pointer;
+  border: none; border-radius: 6px; background: var(--accent); color: #fff;
+}
+.loginform .err, .err { color: #8c2f2f; font-size: .9rem; }
+.headright { display: flex; align-items: center; gap: .75rem; }
+.headright .who { font-size: .85rem; color: var(--muted); }

@@ -60,3 +60,18 @@ kvar som ett mätvärde. Det är Ch 46 i schack.
 
 Push till `main` deployas via Vercels Git-integration. Ingen CLI, ingen
 inloggning i repot behövs.
+
+## Registret är en databas (16 december 2026)
+
+`data/boards.json` är BORTA. Registret ligger i Postgres (Supabase), och
+rättigheten ligger i databasens RLS-policies — inte i den här koden.
+
+- `supabase/schema.sql` — tabellerna, RLS, och setup-stegen.
+- `lib/db.js` — vidarebefordrar varje anrop med den inloggades eget JWT, så att
+  RLS gäller även läsningen. `driver_id` sätts av policyn, så klienten kan
+  inte lura vem som rörde.
+- `app/login/page.js` — inloggning med e-post och lösenord.
+- Env i Vercel: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (server),
+  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (klient).
+
+**Regeln:** ett eller två drag per dag och PER SPELARE (inte per bord).

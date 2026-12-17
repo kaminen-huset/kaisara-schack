@@ -8,21 +8,28 @@ import { replay } from '../../../lib/chess-state';
  *   den inloggades eget JWT, så att RLS gäller även läsningen.
  *   Finns inga DB-variabler svarar tjänsten 503 tydligt i stället för att
  *   tyst visa en gammal fil — "rad finns ≠ data är intakt".
+ *
+ * FACIT OM EN NYTT FEL (17 dec 2026): detta var tidigare skrivet i
+ * Pages-router-stil — `export default async function handler(req, res)` med
+ * `req.query.board`. I App Router är det INTE giltigt: där exporterar en
+ * route HTTP-metoder och returnerar ett Response, och query-parametern läses
+ * ur `new URL(request.url).searchParams`. Resultatet var 500 i den
+ * deployade sajten. Se även app/api/config/route.js.
  */
-export default async function handler(req, res) {
+export async function GET(request) {
   const cfg = dbConfig();
   if (!cfg) {
-    return res.status(503).json({
+    return Response.json({
       error: 'databasen är inte konfigurerad — SUPABASE_URL och SUPABASE_ANON_KEY saknas i Vercels env',
-    });
+    }, { status: 503 });
   }
-  const token = bearer(req);
-  if (!token) return res.status(401).json({ error: 'logga in först' });
+  const token = bearer(request);
+  if (!token) return Response.json({ error: 'logga in först' }, { status: 401 });
 
-  const id = Number(req.query.board || 1);
+  const id = Number(new URL(request.url).searchParams.get('board') || 1);
 
   const b = await rest(cfg, 'boards?id=eq.' + id + '&select=*', { token });
-  if (!b.ok || !b.json || !b.json.length) return res.status(404).json({ error: 'okänt bord' });
+  if (!b.ok || !b.json || !b.json.length) return Response.json({ error: 'okänt bord' }, { status: 404 });
   const boardRow = b.json[0];
 
   const pl = await rest(cfg, 'players?select=id,handle,display_name,role', { token });
@@ -30,7 +37,7 @@ export default async function handler(req, res) {
   for (const p of (pl.json || [])) names[p.id] = p.display_name || p.handle;
 
   const mv = await rest(cfg, 'moves?board_id=eq.' + id + '&select=*&order=seq.asc', { token });
-  if (!mv.ok) return res.status(mv.status).json({ error: 'registret kunde inte läsas' });
+  if (!mv.ok) return Response.json({ error: 'registret kunde inte läsas' }, { status: mv.status });
   const rows = mv.json || [];
 
   let chess, applied;
@@ -39,7 +46,7 @@ export default async function handler(req, res) {
       from: r.from_square, to: r.to_square, promotion: r.promotion || 'q',
     }))));
   } catch (e) {
-    return res.status(500).json({ error: 'positionen kunde inte läsas: ' + e.message });
+    return Response.json({ error: 'positionen kunde inte läsas: ' + e.message }, { status: 500 });
   }
 
   // Översikten: varje bord med sina säten och sin FEN.
@@ -62,7 +69,7 @@ export default async function handler(req, res) {
     });
   }
 
-  res.status(200).json({
+  return Response.json({
     board: {
       id: boardRow.id, title: boardRow.title,
       white: names[boardRow.vit_player] || 'vit',
